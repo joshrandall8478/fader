@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux (x86_64)
+            os: ubuntu-latest
+          - name: macOS (Apple Silicon)
+            os: macos-14
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2-dev pkg-config
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --locked --all-targets
+
+      - name: Clippy (no default features)
+        run: cargo clippy --locked --all-targets --no-default-features
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Release build
+        run: cargo build --locked --release
+
+      - name: Smoke test the CLI
+        run: |
+          ./target/release/fader --version
+          ./target/release/fader --list-themes
+          ./target/release/fader --dump-theme "Rust Dark" > /dev/null
+
+      - name: Bundle Fader.app
+        if: runner.os == 'macOS'
+        run: |
+          scripts/bundle-macos.sh
+          # Zip with ditto so the executable bit and code signature survive.
+          ditto -c -k --keepParent target/bundle/Fader.app target/bundle/Fader-macos-arm64.zip
+
+      - name: Upload Fader.app
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fader-macos-arm64
+          path: target/bundle/Fader-macos-arm64.zip
+
+  packaging:
+    name: Packaging files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install validators
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends desktop-file-utils shellcheck
+      - name: Desktop entry
+        run: desktop-file-validate packaging/linux/fader.desktop
+      - name: Shell scripts
+        run: shellcheck scripts/*.sh
+      - name: PKGBUILD syntax
+        run: |
+          for f in packaging/arch/*/PKGBUILD; do bash -n "$f"; done

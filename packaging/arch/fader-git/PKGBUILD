@@ -1,0 +1,90 @@
+# Maintainer: joshrandall8478 <https://github.com/joshrandall8478>
+#
+# Builds the latest commit of the default branch.
+# Build: makepkg -si
+
+pkgname=fader-git
+_pkgname=fader
+pkgver=0.1.0.r0.g0000000
+pkgrel=1
+pkgdesc='Local music player with optional audio visualizers and customisable themes (git)'
+arch=('x86_64' 'aarch64')
+url='https://github.com/joshrandall8478/fader'
+license=('GPL-3.0-or-later')
+# Most of the graphics stack is loaded at runtime (dlopen) by winit/glutin,
+# so it is listed here even though the binary does not link against it.
+depends=(
+  'alsa-lib'
+  'gcc-libs'
+  'glibc'
+  'hicolor-icon-theme'
+  'libglvnd'
+  'libx11'
+  'libxcursor'
+  'libxi'
+  'libxkbcommon'
+  'libxkbcommon-x11'
+  'libxrandr'
+  'wayland'
+)
+makedepends=('cargo' 'git')
+optdepends=(
+  'xdg-desktop-portal: native "Add folder" / "Open files" dialogs'
+  'pipewire-alsa: route audio through PipeWire'
+  'vulkan-icd-loader: the optional wgpu renderer (fader --renderer wgpu)'
+)
+provides=("$_pkgname")
+conflicts=("$_pkgname")
+source=("$_pkgname::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$_pkgname"
+  # v0.1.0-12-gabc1234 -> 0.1.0.r12.gabc1234; before the first tag, use the
+  # crate version and the commit count instead.
+  if git describe --long --tags --abbrev=7 >/dev/null 2>&1; then
+    git describe --long --tags --abbrev=7 | sed 's/^v//; s/\([^-]*-g\)/r\1/; s/-/./g'
+  else
+    local version
+    version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+    printf '%s.r%s.g%s' "$version" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+  fi
+}
+
+prepare() {
+  cd "$_pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "$_pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo build --frozen --release
+}
+
+check() {
+  cd "$_pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo test --frozen --release
+}
+
+package() {
+  cd "$_pkgname"
+  install -Dm755 "target/release/$_pkgname" "$pkgdir/usr/bin/$_pkgname"
+  install -Dm644 "packaging/linux/$_pkgname.desktop" \
+    "$pkgdir/usr/share/applications/$_pkgname.desktop"
+
+  install -Dm644 "assets/icons/$_pkgname.svg" \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/$_pkgname.svg"
+  local size
+  for size in 16 24 32 48 64 128 256 512; do
+    install -Dm644 "assets/icons/png/$_pkgname-$size.png" \
+      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/$_pkgname.png"
+  done
+
+  install -Dm644 -t "$pkgdir/usr/share/doc/$_pkgname" README.md docs/THEMES.md
+  install -Dm644 -t "$pkgdir/usr/share/doc/$_pkgname/examples" examples/themes/*.toml
+}

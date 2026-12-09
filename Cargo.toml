@@ -1,0 +1,45 @@
+[package]
+name = "fader"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+description = "A clean, themeable local music player with optional audio visualizers"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/joshrandall8478/fader"
+readme = "README.md"
+keywords = ["music", "audio", "player", "visualizer", "egui"]
+categories = ["multimedia::audio", "gui"]
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive", "env"] }
+directories = "6"
+eframe = { version = "0.38", features = ["persistence", "glow"] }
+egui = "0.38"
+env_logger = "0.11"
+fastrand = "2"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "bmp"] }
+log = "0.4"
+lofty = "0.26"
+realfft = "3.5"
+rfd = "0.18"
+rodio = { version = "0.23", default-features = false, features = ["playback", "symphonia-all"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+souvlaki = { version = "0.9", default-features = false, features = ["use_zbus"], optional = true }
+toml = "1"
+walkdir = "3"
+
+[features]
+default = ["media-controls"]
+# OS media keys / now-playing integration (MPRIS on Linux, MPNowPlayingInfoCenter on macOS).
+media-controls = ["dep:souvlaki"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# Decoding in debug builds is painfully slow; optimise dependencies even in dev.
+[profile.dev.package."*"]
+opt-level = 2
