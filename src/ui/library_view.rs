@@ -316,7 +316,17 @@ impl FaderApp {
                     _ => playing_id == Some(id),
                 };
                 let resp = self.track_row(ui, id, i, &cols, is_current, kind);
-                if resp.double_clicked() {
+                // Clicks in the number column hit the hover play icon (or the
+                // playing bars, which toggle pause). Double-clicks there are
+                // ignored so the second click doesn't restart the track.
+                let num_right = resp.rect.left() + 8.0 + cols.num;
+                let in_num_col = resp
+                    .interact_pointer_pos()
+                    .is_some_and(|p| p.x < num_right);
+                let on_play_icon = in_num_col && resp.clicked() && !resp.double_clicked();
+                if on_play_icon && is_current {
+                    self.push(Command::TogglePlay);
+                } else if on_play_icon || (resp.double_clicked() && !in_num_col) {
                     let cmd = match kind {
                         ListKind::Queue => Command::JumpTo(i),
                         _ => Command::PlayList {
