@@ -1,0 +1,21 @@
+# A complete, standalone dark theme: every key is set, so nothing is
+# inherited. A green-screen terminal look with a square-ish UI.
+
+name = "Phosphor"
+author = "Fader examples"
+mode = "dark"
+corner_radius = 3
+
+[colors]
+accent = "#4ef08a"
+accent_text = "#04140a"
+background = "#070b08"
+surface = "#0b110d"
+raised = "#132017"
+border = "#1d3324"
+text = "#c8f7d6"
+text_muted = "#6fa883"
+viz_low = "#14532d"
+viz_mid = "#34d36e"
+viz_high = "#d9ffe6"
+danger = "#ff6b5e"

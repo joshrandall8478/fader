@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Fader
+GenericName=Music Player
+Comment=Play your local music library, with optional audio visualizers
+Exec=fader %F
+TryExec=fader
+Icon=fader
+Terminal=false
+Categories=AudioVideo;Audio;Player;Music;
+Keywords=music;audio;player;flac;mp3;visualizer;spectrum;
+MimeType=audio/flac;audio/x-flac;audio/mpeg;audio/mp3;audio/ogg;audio/x-vorbis+ogg;audio/vorbis;audio/wav;audio/x-wav;audio/aac;audio/mp4;audio/x-m4a;audio/x-m4b;audio/aiff;audio/x-aiff;audio/x-matroska;
+StartupNotify=true
+StartupWMClass=fader
+SingleMainWindow=true

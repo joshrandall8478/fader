@@ -1,0 +1,18 @@
+# A light theme built on Rust Light, with cooler paper tones and a
+# deeper copper accent. Light themes appear under "Light theme" in
+# Settings → Appearance and are used whenever Fader is in light mode.
+
+name = "Paper Copper"
+author = "Fader examples"
+extends = "Rust Light"
+corner_radius = 10
+
+[colors]
+accent = "#b4532a"
+background = "#f6f5f2"
+surface = "#eceae5"
+raised = "#e1ded7"
+border = "#d3cfc6"
+viz_low = "#e7b48f"
+viz_mid = "#c8643a"
+viz_high = "#7a2e12"

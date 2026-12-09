@@ -1,0 +1,14 @@
+# The smallest useful theme: inherit everything from a built-in and
+# override a handful of colours. Copy into <config>/themes/ to try it
+# (`fader --print-paths` shows where that is).
+
+name = "Midnight Forge"
+author = "Fader examples"
+extends = "Rust Dark"     # mode, radius and every colour not set below
+
+[colors]
+background = "#0f1218"
+surface = "#141821"
+raised = "#1d2330"
+border = "#283042"
+text_muted = "#8e97a8"
