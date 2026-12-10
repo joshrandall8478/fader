@@ -128,44 +128,59 @@ impl FaderApp {
     fn search_box(&mut self, ui: &mut Ui) {
         let theme = self.theme.clone();
         let c = theme.colors;
-        egui::Frame::new()
-            .fill(c.raised.0)
-            .corner_radius(16)
-            .inner_margin(egui::Margin::symmetric(12, 6))
-            .show(ui, |ui| {
-                // The header lays out right-to-left; force normal order in here.
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    ui.spacing_mut().item_spacing.x = 6.0;
-                    let (r, _) = ui.allocate_exact_size(vec2(15.0, 15.0), Sense::hover());
-                    paint_icon(ui.painter(), r, Icon::Search, c.text_muted.0);
-                    let edit = egui::TextEdit::singleline(&mut self.search)
-                        .hint_text("Search  /")
-                        .frame(egui::Frame::NONE)
-                        .margin(egui::Margin::ZERO)
-                        .desired_width(200.0);
-                    let resp = ui.add(edit);
-                    if self.focus_search {
-                        resp.request_focus();
-                        self.focus_search = false;
-                    }
-                    if !self.search.is_empty() {
-                        let (r, x) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::click());
-                        paint_icon(
-                            ui.painter(),
-                            r,
-                            Icon::Close,
-                            if x.hovered() {
-                                c.text.0
-                            } else {
-                                c.text_muted.0
-                            },
-                        );
-                        if x.clicked() {
-                            self.search.clear();
-                        }
-                    }
-                });
-            });
+        // Lay the box out by hand: one fixed-size pill, with the icon, the text
+        // field and the clear button each placed at its vertical center. Nested
+        // layouts inside the right-to-left header let these drift apart.
+        const SIZE: egui::Vec2 = vec2(260.0, 28.0);
+        const PAD_X: f32 = 12.0;
+        const GAP: f32 = 6.0;
+        const ICON: f32 = 15.0;
+        const CLEAR: f32 = 16.0;
+
+        let (rect, _) = ui.allocate_exact_size(SIZE, Sense::hover());
+        ui.painter().rect_filled(rect, SIZE.y / 2.0, c.raised.0);
+        let cy = rect.center().y;
+
+        let icon_rect = Rect::from_center_size(
+            pos2(rect.left() + PAD_X + ICON / 2.0, cy),
+            vec2(ICON, ICON),
+        );
+        paint_icon(ui.painter(), icon_rect, Icon::Search, c.text_muted.0);
+
+        // The clear button's slot is always reserved, so the text field
+        // keeps its width and the X sits flush right when it appears.
+        let clear_rect = Rect::from_center_size(
+            pos2(rect.right() - PAD_X - CLEAR / 2.0, cy),
+            vec2(CLEAR, CLEAR),
+        );
+        let text_rect = Rect::from_min_max(
+            pos2(icon_rect.right() + GAP, rect.top()),
+            pos2(clear_rect.left() - GAP, rect.bottom()),
+        );
+
+        let edit = egui::TextEdit::singleline(&mut self.search)
+            .hint_text("Search  /")
+            .frame(egui::Frame::NONE)
+            .margin(egui::Margin::ZERO)
+            .align(Align2::LEFT_CENTER)
+            .min_size(text_rect.size())
+            .desired_width(text_rect.width());
+        let resp = ui.put(text_rect, edit);
+        if self.focus_search {
+            resp.request_focus();
+            self.focus_search = false;
+        }
+
+        if !self.search.is_empty() {
+            let x = ui
+                .interact(clear_rect, ui.scope_id().with("search_clear"), Sense::click())
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            let color = if x.hovered() { c.text.0 } else { c.text_muted.0 };
+            paint_icon(ui.painter(), clear_rect, Icon::Close, color);
+            if x.clicked() {
+                self.search.clear();
+            }
+        }
     }
 
     fn empty_state(&mut self, ui: &mut Ui) {
