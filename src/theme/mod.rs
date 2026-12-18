@@ -159,6 +159,10 @@ impl Theme {
             let light = luminance(color) + 0.05;
             if light.max(bg) / light.min(bg) >= 3.0 || step == 20 {
                 self.colors.accent = Hex(color);
+                // Use the contrast-adjusted accent for every visualizer.
+                self.colors.viz_low = Hex(lerp_color(self.colors.background.0, color, 0.55));
+                self.colors.viz_mid = Hex(color);
+                self.colors.viz_high = Hex(lerp_color(color, self.colors.text.0, 0.45));
                 self.colors.accent_text = Hex(if light / 0.05 >= 1.05 / light {
                     Color32::BLACK
                 } else {
@@ -328,11 +332,12 @@ mod tests {
     }
 
     #[test]
-    fn accent_adapts_to_both_modes_without_changing_the_gradient() {
+    fn accent_adapts_to_both_modes_and_tints_visualizers() {
         for mut theme in builtin_themes() {
             let original = theme.colors;
             theme.apply_accent(original.background);
             assert_ne!(theme.colors.accent, original.background);
+            assert_eq!(theme.colors.viz_mid, theme.colors.accent);
             theme.apply_accent(Hex(if theme.is_dark() {
                 Color32::WHITE
             } else {
@@ -346,7 +351,17 @@ mod tests {
                     Color32::WHITE
                 }
             );
-            assert_eq!(theme.colors.viz_mid, original.viz_mid);
+            theme.apply_accent(Hex(Color32::from_rgb(57, 132, 246)));
+            let accent = theme.colors.accent.0;
+            assert_eq!(
+                theme.viz_gradient(0.0),
+                lerp_color(original.background.0, accent, 0.55)
+            );
+            assert_eq!(theme.viz_gradient(0.5), accent);
+            assert_eq!(
+                theme.viz_gradient(1.0),
+                lerp_color(accent, original.text.0, 0.45)
+            );
         }
     }
 

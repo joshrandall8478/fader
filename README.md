@@ -26,8 +26,8 @@
   Show them in the side panel or full-size, or turn them off completely. When
   nothing is playing they stop costing CPU.
 - **Rust-coloured by default**, with light and dark modes that can follow your OS.
-  Choose a preset or custom accent in **Settings → Appearance** to use across all themes.
-  Select **Theme default** to restore each theme’s original accent.
+  Choose a preset or custom accent in **Settings → Appearance** to use across all themes and visualizers.
+  Select **Theme default** to restore each theme’s original accent and visualizer gradient.
 - **Themes are plain TOML.** Eight built-in themes, a live theme editor in Settings, and
   hot-reload: edit a file in `themes/` and the window updates as you save.
   [Writing themes →](docs/THEMES.md)
