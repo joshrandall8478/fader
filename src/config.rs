@@ -140,15 +140,21 @@ pub enum VisualizerKind {
     Wave,
     Radial,
     Levels,
+    Ribbon,
+    Halo,
+    Leds,
 }
 
 impl VisualizerKind {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 8] = [
         Self::Bars,
         Self::Mirror,
         Self::Wave,
         Self::Radial,
         Self::Levels,
+        Self::Ribbon,
+        Self::Halo,
+        Self::Leds,
     ];
 
     pub fn label(self) -> &'static str {
@@ -158,6 +164,9 @@ impl VisualizerKind {
             Self::Wave => "Scope",
             Self::Radial => "Radial",
             Self::Levels => "Meters",
+            Self::Ribbon => "Ribbon",
+            Self::Halo => "Halo",
+            Self::Leds => "LEDs",
         }
     }
 
@@ -213,6 +222,8 @@ pub struct Config {
     pub light_theme: String,
     /// Theme used when the effective appearance is dark.
     pub dark_theme: String,
+    /// Shared by both modes. None keeps each theme’s own accent.
+    pub accent: Option<crate::theme::Hex>,
     /// Global UI zoom (1.0 = 100%).
     pub ui_scale: f32,
 
@@ -234,6 +245,7 @@ impl Default for Config {
             appearance: Appearance::System,
             light_theme: crate::theme::DEFAULT_LIGHT.to_owned(),
             dark_theme: crate::theme::DEFAULT_DARK.to_owned(),
+            accent: None,
             ui_scale: 1.0,
             volume: 0.8,
             muted: false,
@@ -315,6 +327,7 @@ mod tests {
         let mut cfg = Config {
             library_folders: vec!["/music".into()],
             repeat: RepeatMode::One,
+            accent: Some(crate::theme::Hex::rgb(0x42aaff)),
             ..Config::default()
         };
         cfg.visualizer.kind = VisualizerKind::Radial;
@@ -326,10 +339,26 @@ mod tests {
     #[test]
     fn partial_files_use_defaults() {
         let cfg: Config = toml::from_str("volume = 0.3\n[visualizer]\nkind = \"wave\"\n").unwrap();
+        assert_eq!(cfg.accent, None);
         assert_eq!(cfg.volume, 0.3);
         assert_eq!(cfg.visualizer.kind, VisualizerKind::Wave);
         assert_eq!(cfg.visualizer.bands, VisualizerConfig::default().bands);
         assert_eq!(cfg.appearance, Appearance::System);
+    }
+
+    #[test]
+    fn cycle_visits_every_saved_style_once() {
+        let mut kind = VisualizerKind::default();
+        for expected in VisualizerKind::ALL {
+            assert_eq!(kind, expected);
+            let saved = serde_json::to_string(&kind).unwrap();
+            assert_eq!(
+                serde_json::from_str::<VisualizerKind>(&saved).unwrap(),
+                kind
+            );
+            kind = kind.next();
+        }
+        assert_eq!(kind, VisualizerKind::default());
     }
 
     #[test]

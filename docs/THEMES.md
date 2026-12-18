@@ -4,6 +4,15 @@ A Fader theme is a small TOML file: a name, a mode, an optional corner radius an
 colours. Every colour has a single job, so a theme stays consistent however many widgets Fader
 grows.
 
+## App accent
+
+**Settings → Appearance → App accent** overrides `accent` and `accent_text` for both modes.
+Fader adjusts the chosen colour for contrast against the background and picks black or white
+for labels on accent buttons. Visualizer gradients keep their theme colours.
+
+The override lives in `config.toml` (for example, `accent = "#3984f6"`). Theme files, editor
+previews and TOML exports retain their own palette. Choose **Theme default** to clear the override.
+
 ## Quick start
 
 1. Find your themes folder:

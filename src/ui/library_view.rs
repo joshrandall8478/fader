@@ -141,10 +141,8 @@ impl FaderApp {
         ui.painter().rect_filled(rect, SIZE.y / 2.0, c.raised.0);
         let cy = rect.center().y;
 
-        let icon_rect = Rect::from_center_size(
-            pos2(rect.left() + PAD_X + ICON / 2.0, cy),
-            vec2(ICON, ICON),
-        );
+        let icon_rect =
+            Rect::from_center_size(pos2(rect.left() + PAD_X + ICON / 2.0, cy), vec2(ICON, ICON));
         paint_icon(ui.painter(), icon_rect, Icon::Search, c.text_muted.0);
 
         // The clear button's slot is always reserved, so the text field
@@ -173,9 +171,17 @@ impl FaderApp {
 
         if !self.search.is_empty() {
             let x = ui
-                .interact(clear_rect, ui.scope_id().with("search_clear"), Sense::click())
+                .interact(
+                    clear_rect,
+                    ui.scope_id().with("search_clear"),
+                    Sense::click(),
+                )
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
-            let color = if x.hovered() { c.text.0 } else { c.text_muted.0 };
+            let color = if x.hovered() {
+                c.text.0
+            } else {
+                c.text_muted.0
+            };
             paint_icon(ui.painter(), clear_rect, Icon::Close, color);
             if x.clicked() {
                 self.search.clear();
@@ -335,9 +341,7 @@ impl FaderApp {
                 // playing bars, which toggle pause). Double-clicks there are
                 // ignored so the second click doesn't restart the track.
                 let num_right = resp.rect.left() + 8.0 + cols.num;
-                let in_num_col = resp
-                    .interact_pointer_pos()
-                    .is_some_and(|p| p.x < num_right);
+                let in_num_col = resp.interact_pointer_pos().is_some_and(|p| p.x < num_right);
                 let on_play_icon = in_num_col && resp.clicked() && !resp.double_clicked();
                 if on_play_icon && is_current {
                     self.push(Command::TogglePlay);

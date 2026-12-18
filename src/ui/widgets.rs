@@ -130,6 +130,19 @@ pub fn segmented<T: PartialEq + Copy>(
     let widths: Vec<f32> = galleys.iter().map(|g| g.size().x + pad.x * 2.0).collect();
     let height = galleys.iter().map(|g| g.size().y).fold(0.0, f32::max) + pad.y * 2.0;
     let total = widths.iter().sum::<f32>() + 6.0;
+    // Longer lists (notably visualizer styles) can outgrow the panel.
+    if total > ui.available_width() {
+        let previous = *current;
+        let selected = options.iter().find(|(value, _)| *value == previous);
+        egui::ComboBox::from_id_salt(("segmented", options.first().map(|o| o.1)))
+            .selected_text(selected.map_or("", |o| o.1))
+            .show_ui(ui, |ui| {
+                for &(value, label) in options {
+                    ui.selectable_value(current, value, label);
+                }
+            });
+        return previous != *current;
+    }
     let (rect, _) = ui.allocate_exact_size(vec2(total, height + 6.0), Sense::hover());
     let mut changed = false;
     if !ui.is_rect_visible(rect) {

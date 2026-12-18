@@ -513,7 +513,11 @@ impl FaderApp {
         let dark_name = self.config.dark_theme.clone();
         let mut light = self.themes.resolve(&light_name, ThemeMode::Light).clone();
         let mut dark = self.themes.resolve(&dark_name, ThemeMode::Dark).clone();
-        // A theme being edited previews live in its slot.
+        if let Some(accent) = self.config.accent {
+            light.apply_accent(accent);
+            dark.apply_accent(accent);
+        }
+        // Preview the raw draft so its own accent remains editable.
         if let Some(editor) = &self.theme_editor {
             match editor.draft.mode {
                 ThemeMode::Light => light = editor.draft.clone(),

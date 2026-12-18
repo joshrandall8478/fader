@@ -7,7 +7,7 @@ use super::widgets::{accent_button, card, ghost_button, key_caps, section_label,
 use crate::{
     app::{Command, FaderApp, SHORTCUTS, SettingsTab, ThemeEditor},
     config::{Appearance, VisualizerKind},
-    theme::{Theme, ThemeMode, ThemeOrigin},
+    theme::{Hex, Theme, ThemeMode, ThemeOrigin},
 };
 
 impl FaderApp {
@@ -69,6 +69,8 @@ impl FaderApp {
                 .color(c.text_muted.0),
         );
 
+        self.accent_picker(ui, &theme);
+
         for mode in [ThemeMode::Dark, ThemeMode::Light] {
             ui.add_space(12.0);
             section_label(ui, &theme, &format!("{} theme", mode.label()));
@@ -118,6 +120,75 @@ impl FaderApp {
         self.theme_editor_ui(ui);
     }
 
+    fn accent_picker(&mut self, ui: &mut Ui, theme: &Theme) {
+        let c = theme.colors;
+        ui.add_space(12.0);
+        section_label(ui, theme, "App accent");
+        if self.theme_editor.is_some() {
+            ui.label(
+                "Finish editing to restore the app accent. Previewing the theme’s own colours.",
+            );
+        } else {
+            let mut accent = self.config.accent;
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .selectable_label(accent.is_none(), "Theme default")
+                    .clicked()
+                {
+                    accent = None;
+                }
+                for (name, rgb) in [
+                    ("Orange", 0xf17b41),
+                    ("Gold", 0xeab308),
+                    ("Green", 0x22c55e),
+                    ("Teal", 0x14b8a6),
+                    ("Blue", 0x3984f6),
+                    ("Violet", 0x9461f5),
+                    ("Rose", 0xf05283),
+                ] {
+                    let color = Hex::rgb(rgb);
+                    let (rect, response) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::click());
+                    ui.painter().circle_filled(rect.center(), 9.0, color.0);
+                    let selected = accent == Some(color);
+                    response.widget_info(|| {
+                        egui::WidgetInfo::selected(
+                            egui::Role::RadioButton,
+                            ui.is_enabled(),
+                            selected,
+                            name,
+                        )
+                    });
+                    if selected || response.hovered() || response.has_focus() {
+                        ui.painter()
+                            .circle_stroke(rect.center(), 11.5, Stroke::new(1.5, c.text.0));
+                    }
+                    if response.on_hover_text(name).clicked() {
+                        accent = Some(color);
+                    }
+                }
+                ui.label("Custom");
+                let [r, g, b, _] = accent.unwrap_or(c.accent).0.to_srgba_unmultiplied();
+                let mut rgb = [r, g, b];
+                if ui.color_edit_button_srgb(&mut rgb).changed() {
+                    let [r, g, b] = rgb;
+                    accent = Some(Hex(egui::Color32::from_rgb(r, g, b)));
+                }
+            });
+            ui.label(
+                RichText::new(
+                    "Applies to all themes. Lightness adjusts for contrast in each mode.",
+                )
+                .size(12.0)
+                .color(c.text_muted.0),
+            );
+            if accent != self.config.accent {
+                self.config.accent = accent;
+                self.restyle();
+                self.mark_config_dirty();
+            }
+        }
+    }
+
     fn theme_editor_ui(&mut self, ui: &mut Ui) {
         let theme = self.theme.clone();
         let c = theme.colors;
@@ -135,7 +206,7 @@ impl FaderApp {
             );
             ui.horizontal(|ui| {
                 if accent_button(ui, &theme, "Customize current theme").clicked() {
-                    let mut draft = theme.clone();
+                    let mut draft = self.themes.resolve(&theme.name, theme.mode).clone();
                     if self
                         .themes
                         .get(&draft.name)
@@ -150,7 +221,9 @@ impl FaderApp {
                     self.push(Command::Reveal(themes_dir.join(".")));
                 }
                 if ghost_button(ui, &theme, "Copy as TOML").clicked() {
-                    self.push(Command::CopyText(theme.to_toml()));
+                    self.push(Command::CopyText(
+                        self.themes.resolve(&theme.name, theme.mode).to_toml(),
+                    ));
                 }
             });
             if let Some(e) = self.themes.get(&theme.name)
