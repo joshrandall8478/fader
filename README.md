@@ -21,10 +21,13 @@
   changed.
 - **Songs, Albums, Artists and Queue views**, with instant multi-word search, sortable
   columns, shuffle, repeat (all / one), gapless decoding and drag-and-drop of files or folders.
-- **Optional visualizers:** spectrum bars, mirrored bars, an oscilloscope, a radial spectrum and
-  stereo level meters. Show them in the side panel or full-size, or turn them off completely. When
+- **Optional visualizers:** spectrum bars, mirrored bars, an oscilloscope, a radial spectrum,
+  stereo level meters, a continuous spectrum ribbon, a waveform halo and LED columns.
+  Show them in the side panel or full-size, or turn them off completely. When
   nothing is playing they stop costing CPU.
 - **Rust-coloured by default**, with light and dark modes that can follow your OS.
+  Choose a preset or custom accent in **Settings → Appearance** to use across all themes and visualizers.
+  Select **Theme default** to restore each theme’s original accent and visualizer gradient.
 - **Themes are plain TOML.** Eight built-in themes, a live theme editor in Settings, and
   hot-reload: edit a file in `themes/` and the window updates as you save.
   [Writing themes →](docs/THEMES.md)

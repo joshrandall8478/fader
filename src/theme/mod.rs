@@ -144,6 +144,35 @@ impl Theme {
         self.mode.is_dark()
     }
 
+    /// Keep accent marks visible on the theme background, and choose the
+    /// higher-contrast foreground for buttons filled with the accent.
+    pub fn apply_accent(&mut self, accent: Hex) {
+        fn luminance(color: Color32) -> f32 {
+            let [r, g, b, _] = egui::Rgba::from(color).to_array();
+            0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+
+        let bg = luminance(self.colors.background.0) + 0.05;
+        let requested = accent.0.to_opaque();
+        for step in 0..=20 {
+            let color = lerp_color(requested, self.colors.text.0, step as f32 / 20.0);
+            let light = luminance(color) + 0.05;
+            if light.max(bg) / light.min(bg) >= 3.0 || step == 20 {
+                self.colors.accent = Hex(color);
+                // Use the contrast-adjusted accent for every visualizer.
+                self.colors.viz_low = Hex(lerp_color(self.colors.background.0, color, 0.55));
+                self.colors.viz_mid = Hex(color);
+                self.colors.viz_high = Hex(lerp_color(color, self.colors.text.0, 0.45));
+                self.colors.accent_text = Hex(if light / 0.05 >= 1.05 / light {
+                    Color32::BLACK
+                } else {
+                    Color32::WHITE
+                });
+                break;
+            }
+        }
+    }
+
     /// Serialises this theme as a complete, standalone theme file.
     pub fn to_toml(&self) -> String {
         let file = ThemeFile {
@@ -300,6 +329,40 @@ mod tests {
     fn unknown_colour_keys_are_rejected() {
         let err = toml::from_str::<ThemeFile>("name = \"x\"\n[colors]\naccnet = \"#fff\"\n");
         assert!(err.is_err(), "typos in colour names should be reported");
+    }
+
+    #[test]
+    fn accent_adapts_to_both_modes_and_tints_visualizers() {
+        for mut theme in builtin_themes() {
+            let original = theme.colors;
+            theme.apply_accent(original.background);
+            assert_ne!(theme.colors.accent, original.background);
+            assert_eq!(theme.colors.viz_mid, theme.colors.accent);
+            theme.apply_accent(Hex(if theme.is_dark() {
+                Color32::WHITE
+            } else {
+                Color32::BLACK
+            }));
+            assert_eq!(
+                theme.colors.accent_text.0,
+                if theme.is_dark() {
+                    Color32::BLACK
+                } else {
+                    Color32::WHITE
+                }
+            );
+            theme.apply_accent(Hex(Color32::from_rgb(57, 132, 246)));
+            let accent = theme.colors.accent.0;
+            assert_eq!(
+                theme.viz_gradient(0.0),
+                lerp_color(original.background.0, accent, 0.55)
+            );
+            assert_eq!(theme.viz_gradient(0.5), accent);
+            assert_eq!(
+                theme.viz_gradient(1.0),
+                lerp_color(accent, original.text.0, 0.45)
+            );
+        }
     }
 
     #[test]

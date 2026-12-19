@@ -19,6 +19,9 @@ pub fn paint(painter: &Painter, rect: Rect, a: &Analyzer, theme: &Theme, cfg: &V
         VisualizerKind::Wave => wave(&painter, rect, a, theme),
         VisualizerKind::Radial => radial(&painter, rect, a, theme),
         VisualizerKind::Levels => levels(&painter, rect, a, theme),
+        VisualizerKind::Ribbon => ribbon(&painter, rect, a, theme),
+        VisualizerKind::Halo => halo(&painter, rect, a, theme),
+        VisualizerKind::Leds => leds(&painter, rect, a, theme, cfg.peaks),
     }
 }
 
@@ -221,5 +224,135 @@ fn levels(p: &Painter, rect: Rect, a: &Analyzer, theme: &Theme) {
             font.clone(),
             c.text_muted.0,
         );
+    }
+}
+
+/// Join the bands into a continuous, two-sided spectrum with a luminous spine.
+fn ribbon(p: &Painter, rect: Rect, a: &Analyzer, theme: &Theme) {
+    let n = a.bands.len();
+    if n < 2 {
+        return;
+    }
+    let mut mesh = Mesh::default();
+    let mid = rect.center().y;
+    for (i, &v) in a.bands.iter().enumerate() {
+        let x = rect.left() + rect.width() * i as f32 / (n - 1) as f32;
+        let h = 1.0 + v * rect.height() * 0.46;
+        let color = theme.viz_gradient(v);
+        let edge = color.gamma_multiply(0.18);
+        mesh.colored_vertex(pos2(x, mid - h), edge);
+        mesh.colored_vertex(pos2(x, mid), color);
+        mesh.colored_vertex(pos2(x, mid + h), edge);
+        if i > 0 {
+            for j in [3 * i as u32 - 3, 3 * i as u32 - 2] {
+                mesh.add_triangle(j, j + 1, j + 3);
+                mesh.add_triangle(j + 1, j + 4, j + 3);
+            }
+        }
+    }
+    p.add(Shape::mesh(mesh));
+}
+
+/// Wrap the oscilloscope around a pulsing ring. Fade displacement at the
+/// seam so the last sample joins the first without a radial jump.
+fn halo(p: &Painter, rect: Rect, a: &Analyzer, theme: &Theme) {
+    let size = rect.width().min(rect.height());
+    let radius = size * (0.27 + 0.05 * a.bass);
+    let count = a.wave.len().min(512);
+    if count < 3 {
+        return;
+    }
+    let mut points = Vec::with_capacity(count);
+    for i in 0..count {
+        let t = i as f32 / count as f32;
+        let angle = TAU * t - PI * 0.5;
+        let taper = (t.min(1.0 - t) * 16.0).min(1.0);
+        let sample = a.wave[i * a.wave.len() / count];
+        let r = radius + size * 0.16 * sample * taper;
+        points.push(rect.center() + vec2(angle.cos(), angle.sin()) * r);
+    }
+    let color = theme.viz_gradient(0.3 + 0.7 * a.bass);
+    p.add(Shape::closed_line(
+        points.clone(),
+        Stroke::new(7.0, color.gamma_multiply(0.15)),
+    ));
+    p.add(Shape::closed_line(points, Stroke::new(2.0, color)));
+}
+
+/// A segmented equalizer with a discrete, falling peak per column.
+fn leds(p: &Painter, rect: Rect, a: &Analyzer, theme: &Theme, show_peaks: bool) {
+    let rows = (rect.height() / 8.0).clamp(6.0, 32.0) as usize;
+    let step = rect.height() / rows as f32;
+    let width = rect.width() / a.bands.len().max(1) as f32;
+    let mut mesh = Mesh::default();
+    let cells = rows * a.bands.len();
+    mesh.reserve_vertices(4 * cells);
+    mesh.reserve_triangles(2 * cells);
+    let palette: Vec<_> = (0..rows)
+        .map(|row| {
+            let color = theme.viz_gradient(row as f32 / (rows - 1) as f32);
+            (color, color.gamma_multiply(0.08))
+        })
+        .collect();
+    for (i, (&value, &peak)) in a.bands.iter().zip(&a.peaks).enumerate() {
+        let lit = (value * rows as f32).round() as usize;
+        let marker = (peak * rows as f32).round() as usize;
+        let x = rect.left() + (i as f32 + 0.5) * width;
+        for (row, &(on, off)) in palette.iter().enumerate() {
+            let y = rect.bottom() - (row as f32 + 0.5) * step;
+            let cell = Rect::from_center_size(pos2(x, y), vec2(width * 0.8, step * 0.74));
+            let fill = if show_peaks && row + 1 == marker {
+                theme.colors.viz_high.0
+            } else if row < lit {
+                on
+            } else {
+                off
+            };
+            mesh.add_colored_rect(cell, fill);
+        }
+    }
+    p.add(Shape::mesh(mesh));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn new_styles_draw_in_both_panel_sizes() {
+        let ctx = egui::Context::default();
+        let theme = &crate::theme::builtin_themes()[0];
+        let mut analyzer = Analyzer::new();
+        analyzer.bands = (0..128).map(|i| i as f32 / 127.0).collect();
+        analyzer.peaks = vec![1.0; 128];
+        for (i, sample) in analyzer.wave.iter_mut().enumerate() {
+            *sample = (i as f32 * 0.1).sin();
+        }
+        for kind in [
+            VisualizerKind::Ribbon,
+            VisualizerKind::Halo,
+            VisualizerKind::Leds,
+        ] {
+            let cfg = VisualizerConfig {
+                kind,
+                ..Default::default()
+            };
+            for size in [vec2(200.0, 130.0), vec2(900.0, 500.0)] {
+                let rect = Rect::from_min_size(pos2(10.0, 10.0), size);
+                let mut output = ctx.run_ui(Default::default(), |ui| {
+                    paint(ui.painter(), rect, &analyzer, theme, &cfg);
+                });
+                // Headless rendering has no texture backend.
+                output.textures_delta.clear();
+                let primitives = ctx.tessellate(output.shapes, output.pixels_per_point);
+                assert!(!primitives.is_empty(), "{kind:?}");
+                for primitive in primitives {
+                    if let egui::epaint::Primitive::Mesh(mesh) = primitive.primitive {
+                        assert!(mesh.is_valid());
+                        assert!(mesh.vertices.iter().all(|v| v.pos.is_finite()));
+                    }
+                }
+            }
+        }
     }
 }
