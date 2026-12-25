@@ -6,7 +6,7 @@
 pkgname=fader-git
 _pkgname=fader
 pkgver=0.1.0.r0.g0000000
-pkgrel=1
+pkgrel=2
 pkgdesc='Local music player with optional audio visualizers and customisable themes (git)'
 arch=('x86_64' 'aarch64')
 url='https://github.com/joshrandall8478/fader'
@@ -15,9 +15,9 @@ license=('GPL-3.0-or-later')
 # so it is listed here even though the binary does not link against it.
 depends=(
   'alsa-lib'
-  'gcc-libs'
   'glibc'
   'hicolor-icon-theme'
+  'libgcc'
   'libglvnd'
   'libx11'
   'libxcursor'
